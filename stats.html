@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Site stats | Mani</title>
+  <meta name="theme-color" content="#05060b">
+  <meta name="color-scheme" content="dark">
+  <style>
+    :root { --bg:#05060b; --card:#0e1019; --line:#1f2333; --text:#e9ebf5; --dim:#8d93ab; --a:#4796e3; --b:#9177c7; --c:#ca6673; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    main { max-width:980px; margin:0 auto; padding:32px 18px 60px; }
+    h1 { font-size:28px; margin:0 0 4px; }
+    h2 { font-size:18px; margin:0 0 4px; }
+    p { margin:0 0 12px; color:var(--dim); }
+    a { color:var(--a); }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:18px; }
+    .btn { display:inline-block; padding:10px 16px; border-radius:10px; font-weight:600; text-decoration:none; color:#fff; background:linear-gradient(90deg,var(--a),var(--b),var(--c)); }
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-top:12px; }
+    .tile { border:1px solid var(--line); border-radius:12px; padding:12px; }
+    .tile b { display:block; font-size:26px; }
+    .tile span { color:var(--dim); font-size:13px; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; font-size:14px; }
+    th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
+    th { color:var(--dim); font-weight:500; }
+    td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+    .muted { color:var(--dim); }
+    ul { margin:6px 0 0; padding-left:20px; color:var(--dim); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Site stats</h1>
+  <p>Who visits the site and what gets downloaded. This page is not linked anywhere and search engines are told to skip it.</p>
+
+  <section class="card">
+    <h2>Visitors and clicks</h2>
+    <p>The full dashboard shows every page view and every download or link press, by day, with countries, browsers, devices, screen sizes and the sites visitors came from.</p>
+    <a class="btn" id="gc-link" href="https://maniw1234.goatcounter.com">Open the full dashboard</a>
+    <div class="tiles" id="gc-tiles"></div>
+    <p class="muted" id="gc-note" style="margin-top:10px"></p>
+  </section>
+
+  <section class="card">
+    <h2>App downloads (GitHub Releases)</h2>
+    <p>GitHub's own count of every download of each release file, from the site or from anywhere else. Updates live.</p>
+    <div id="gh"></div>
+  </section>
+
+  <section class="card">
+    <h2>Good to know</h2>
+    <ul>
+      <li>Visitors are counted without cookies, so no one's name, email or IP address is ever recorded. Each visit shows its country, browser, device and where it came from.</li>
+      <li>Your own visits are counted too, unless you open <a href="https://maniw1234.github.io/#toggle-goatcounter">maniw1234.github.io/#toggle-goatcounter</a> once on each of your devices.</li>
+      <li>Ad blockers stop some visits from being counted, so real numbers are a bit higher.</li>
+    </ul>
+  </section>
+</main>
+<script>
+(function () {
+  var CODE = "maniw1234", GC = "https://" + CODE + ".goatcounter.com";
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function num(n) { return Number(n).toLocaleString("en-US"); }
+  function getJSON(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+
+  // --- page view totals from GoatCounter's public counter (needs "Allow adding visitor counts" in its settings)
+  var tiles = document.getElementById("gc-tiles"), note = document.getElementById("gc-note");
+  var pages = [["TOTAL", "All pages"], ["/", "Home page"], ["/flick.html", "Flick page"], ["/play.html", "Ride mode"]];
+  var shown = 0;
+  Promise.all(pages.map(function (p) {
+    var path = p[0] === "TOTAL" ? "TOTAL" : encodeURIComponent(p[0]);
+    return getJSON(GC + "/counter/" + path + ".json").then(function (d) {
+      var t = el("div", "tile"); t.appendChild(el("b", null, d.count)); t.appendChild(el("span", null, p[1] + " (visits)"));
+      tiles.appendChild(t); shown++;
+    }).catch(function () {});
+  })).then(function () {
+    if (!shown) note.textContent = "Totals show here once \"Allow adding visitor counts on your website\" is turned on in the dashboard's settings. The dashboard itself always has everything.";
+    else note.textContent = "These totals can lag by up to a few hours. The dashboard is live.";
+  });
+
+  // --- GitHub release downloads, for every repo the projects link to
+  var gh = document.getElementById("gh");
+  function repoOf(url) {
+    var m = /^https?:\/\/github\.com\/([\w.-]+)\/([\w.-]+)/i.exec(url || "");
+    return m ? m[1] + "/" + m[2].replace(/\.git$/, "") : null;
+  }
+  getJSON("content/projects.json?" + Date.now()).then(function (projects) {
+    var repos = [];
+    (projects || []).forEach(function (p) {
+      [p.github].concat((p.downloads || []).map(function (d) { return d && d.url; })).forEach(function (u) {
+        var r = repoOf(u); if (r && repos.indexOf(r) < 0) repos.push(r);
+      });
+    });
+    if (!repos.length) { gh.appendChild(el("p", null, "No project links to a GitHub repo yet.")); return; }
+    repos.forEach(function (repo) {
+      var box = el("div"); box.appendChild(el("h2", null, repo)); gh.appendChild(box);
+      var status = el("p", "muted", "Loading..."); box.appendChild(status);
+      getJSON("https://api.github.com/repos/" + repo + "/releases?per_page=100").then(function (rels) {
+        var total = 0, byFile = {};
+        rels.forEach(function (r) { r.assets.forEach(function (a) { total += a.download_count; byFile[a.name] = (byFile[a.name] || 0) + a.download_count; }); });
+        status.textContent = num(total) + " downloads in all, across " + rels.length + " release" + (rels.length === 1 ? "" : "s") + ".";
+        if (!rels.length) return;
+
+        // by file, all versions added up
+        var t1 = el("table"), h1 = el("tr"); h1.appendChild(el("th", null, "File (all versions)")); h1.appendChild(el("th", "n", "Downloads")); t1.appendChild(h1);
+        Object.keys(byFile).sort(function (a, b) { return byFile[b] - byFile[a]; }).forEach(function (f) {
+          var tr = el("tr"); tr.appendChild(el("td", null, f)); tr.appendChild(el("td", "n", num(byFile[f]))); t1.appendChild(tr);
+        });
+        box.appendChild(t1);
+
+        // by version
+        var t2 = el("table"), h2 = el("tr"); h2.appendChild(el("th", null, "Version")); h2.appendChild(el("th", null, "Released")); h2.appendChild(el("th", "n", "Downloads")); t2.appendChild(h2);
+        rels.forEach(function (r) {
+          var n = r.assets.reduce(function (s, a) { return s + a.download_count; }, 0);
+          var tr = el("tr"), td = el("td"), a = el("a", null, r.name || r.tag_name); a.href = r.html_url; td.appendChild(a);
+          tr.appendChild(td); tr.appendChild(el("td", null, (r.published_at || "").slice(0, 10))); tr.appendChild(el("td", "n", num(n))); t2.appendChild(tr);
+        });
+        box.appendChild(t2);
+      }).catch(function (e) {
+        status.textContent = "Could not load from GitHub right now (" + e.message + "). GitHub allows 60 lookups an hour from one network; try again later.";
+      });
+    });
+  }).catch(function () { gh.appendChild(el("p", null, "Could not read the project list.")); });
+})();
+</script>
+</body>
+</html>
